@@ -1,0 +1,35 @@
+{
+  "personal_info": {
+    "first_name": "Pranav Bharadwaj",
+    "last_name": "M",
+    "email": "pranavbharadwajm@gmail.com",
+    "phone": "+91 7899489188",
+    "address_line_1": "123 Main Street",
+    "city": "Bengaluru",
+    "state": "Karnataka",
+    "postal_code": "560061",
+    "country": "India",
+    "workday_username": "pranavbharadwajm",
+    "workday_password": "Password123!"
+  },
+  "links": {
+    "linkedin": "https://www.linkedin.com/in/pranavbharadwajm",
+    "github": "https://github.com/pranavbharadwajm",
+    "portfolio": "https://pranavbharadwajm.com"
+  },
+  "education": {
+    "school": "University College Dublin Michael Smurfit",
+    "degree": "Master of Science",
+    "field_of_study": "Management",
+    "start_year": "2026",
+    "end_year": "2027"
+  },
+  "disclosures": {
+    "authorized_to_work": "Yes",
+    "requires_sponsorship": "Yes",
+    "gender": "Male",
+    "race": "Indian",
+    "veteran_status": "I am not a veteran",
+    "disability_status": "No, I don't have a disability"
+  }
+}

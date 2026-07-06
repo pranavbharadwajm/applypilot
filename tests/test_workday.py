@@ -9,7 +9,7 @@ from submission.workday import WorkdayFiller
 
 class TestWorkdayFiller(unittest.TestCase):
     def setUp(self):
-        self.profile_path = "config/profile.yaml"
+        self.profile_path = "config/profile.json"
 
     def test_profile_loading(self):
         self.assertTrue(os.path.exists(self.profile_path))

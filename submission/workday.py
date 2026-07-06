@@ -1,6 +1,6 @@
 import os
 import sys
-import yaml
+import json
 import time
 import traceback
 from playwright.sync_api import sync_playwright
@@ -10,7 +10,7 @@ from core.database import DatabaseManager
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 class WorkdayFiller:
-    def __init__(self, db_path="data/applypilot.db", profile_path="config/profile.yaml"):
+    def __init__(self, db_path="data/applypilot.db", profile_path="config/profile.json"):
         self.db = DatabaseManager(db_path)
         self.profile_path = profile_path
         self.profile = self._load_profile()
@@ -21,7 +21,7 @@ class WorkdayFiller:
         if not os.path.exists(self.profile_path):
             raise FileNotFoundError(f"Profile config not found at {self.profile_path}")
         with open(self.profile_path, "r") as f:
-            return yaml.safe_load(f)
+            return json.load(f)
 
     def apply_to_job(self, job_id, external_url, dry_run=True):
         print(f"\n[Workday] Starting application automation for Job ID {job_id}...")

@@ -147,9 +147,11 @@ Resume:
 
     def generate_latex_resume(self, job_id, job_title, company_name, job_desc, resume_text, template_text):
         prompt = f"""
-You are an expert LaTeX developer. Take the following LaTeX template as a reference for layout, packages, and sections.
-Populate it with the candidate's details from the resume info, but dynamically tailor the professional experience bullet points, projects, and skills to highlight keywords and requirements from the Job Description.
-Keep the exact LaTeX document class, packages, section styles, and commands. Output ONLY the compiled LaTeX code inside a ```latex ``` block.
+You are an expert LaTeX developer. Take the following LaTeX template as a template for layout, packages, and sections.
+Fill it with the candidate's details from the resume info.
+Specifically, replace all the placeholders starting and ending with '%' (like %APERIO_BULLET_1%, %SIEMENS_BULLET_1%, %K2_BULLET_1%, %BCG_PROJECT_DESC%, %BUSINESS_SKILLS%, %ANALYTICS_SKILLS%, etc.) with dynamically tailored bullet points/summaries that highlight the keywords and requirements from the Job Description.
+Do NOT modify any other text (such as candidate's name, email, phone, education details, dates, etc.) as they are already pre-populated and must remain identical.
+Output ONLY the fully completed LaTeX code inside a ```latex ``` block.
 
 Job Title: {job_title}
 Company: {company_name}
