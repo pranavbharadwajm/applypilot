@@ -212,14 +212,21 @@ class WorkdayFiller:
             with self.db.get_connection() as conn:
                 job = conn.execute("SELECT cover_letter_path, resume_path FROM jobs WHERE id = ?", (job_id,)).fetchone()
                 cl_path = job['cover_letter_path'] if job else None
+                db_resume_path = job['resume_path'] if job else None
 
-            # Upload dummy resume / placeholder or the tailored document if it exists
-            # We will use the test resume or create a placeholder if it doesn't exist
+            # Determine the correct resume file to upload (prioritize dynamically compiled PDF)
             resume_file = "data/resumes/resume.txt"
-            if os.path.exists(resume_file):
-                print(f"  -> Uploading resume: {resume_file}")
-                file_input.set_input_files(resume_file)
-                time.sleep(2)
+            if db_resume_path and os.path.exists(db_resume_path):
+                resume_file = db_resume_path
+            
+            # Collect all files to upload (resume + cover letter if present)
+            upload_files = [resume_file]
+            if cl_path and os.path.exists(cl_path):
+                upload_files.append(cl_path)
+
+            print(f"  -> Uploading application files: {upload_files}")
+            file_input.set_input_files(upload_files)
+            time.sleep(3)
 
         # 3. Disclosures / Voluntary Info Questions
         # Find checkboxes and select yes/no based on disclosures config

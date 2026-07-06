@@ -99,7 +99,13 @@ Resume:
             else:
                 json_match = re.search(r"(\{.*\})", response, re.DOTALL)
                 json_str = json_match.group(1) if json_match else response
-            data = json.loads(json_str.strip())
+            
+            # Remove leading 'json' or 'JSON' label if it was captured inside the block
+            json_str = json_str.strip()
+            if json_str.lower().startswith("json"):
+                json_str = json_str[4:].strip()
+                
+            data = json.loads(json_str)
             return data
         except Exception as e:
             print(f"Failed to parse match score JSON: {e}. Raw response: {response}")
@@ -139,6 +145,57 @@ Resume:
         system_prompt = "You are a professional resume writer. Return only the bulleted suggestions, no conversational filler."
         return self.query_ollama(prompt, system_prompt).strip()
 
+    def generate_latex_resume(self, job_id, job_title, company_name, job_desc, resume_text, template_text):
+        prompt = f"""
+You are an expert LaTeX developer. Take the following LaTeX template as a reference for layout, packages, and sections.
+Populate it with the candidate's details from the resume info, but dynamically tailor the professional experience bullet points, projects, and skills to highlight keywords and requirements from the Job Description.
+Keep the exact LaTeX document class, packages, section styles, and commands. Output ONLY the compiled LaTeX code inside a ```latex ``` block.
+
+Job Title: {job_title}
+Company: {company_name}
+
+Job Description:
+{job_desc}
+
+Resume Info:
+{resume_text}
+
+LaTeX Template:
+{template_text}
+"""
+        system_prompt = "You are a professional LaTeX resume writer. You output ONLY valid, compile-ready LaTeX code inside a markdown block. No conversational filler."
+        response = self.query_ollama(prompt, system_prompt)
+        
+        match = re.search(r"```(?:latex)?\s*(.*?)\s*```", response, re.DOTALL)
+        latex_code = match.group(1) if match else response
+        
+        # Clean up any residual markdown if LLM returned text outside the block
+        latex_code = latex_code.strip()
+        
+        tex_path = f"data/resumes/tailored_resume_{job_id}.tex"
+        with open(tex_path, "w") as f:
+            f.write(latex_code)
+            
+        print(f"  -> Generated LaTeX source: {tex_path}")
+        
+        # Compile using pdflatex
+        import subprocess
+        try:
+            # We run pdflatex. We pass -interaction=nonstopmode so it doesn't prompt for input on errors.
+            cmd = ["pdflatex", "-interaction=nonstopmode", f"-output-directory=data/resumes", tex_path]
+            # Redirect stdout to a log file or null
+            result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+            pdf_path = f"data/resumes/tailored_resume_{job_id}.pdf"
+            if os.path.exists(pdf_path):
+                print(f"  -> Successfully compiled PDF: {pdf_path}")
+                return pdf_path
+            else:
+                print(f"  -> Warning: pdflatex completed but PDF file was not generated.")
+                return None
+        except Exception as compile_err:
+            print(f"  -> Failed to compile LaTeX resume: {compile_err}")
+            return None
+
     def process_pending_jobs(self):
         # Fetch jobs where status is DISCOVERED and job_description is not NULL
         with self.db.get_connection() as conn:
@@ -156,6 +213,13 @@ Resume:
 
         with open(self.resume_path, "r") as f:
             resume_text = f.read()
+
+        # Check if LaTeX template exists
+        template_path = "data/resumes/resumetemplate.tex"
+        template_text = None
+        if os.path.exists(template_path):
+            with open(template_path, "r") as f:
+                template_text = f.read()
 
         for job in jobs:
             job_id = job['id']
@@ -178,12 +242,20 @@ Resume:
                 f.write(cover_letter)
             print(f"  -> Generated Cover Letter: {cl_path}")
 
-            # 3. Suggest Resume adjustments
-            suggestions = self.generate_resume_adjustments(desc, resume_text)
-            sug_path = f"data/cover_letters/resume_suggestions_{job_id}.txt"
-            with open(sug_path, "w") as f:
-                f.write(suggestions)
-            print(f"  -> Generated Resume Suggestions: {sug_path}")
+            # 3. Dynamic LaTeX Resume Compile or Suggestions
+            resume_path_to_save = None
+            if template_text:
+                print("  -> Compiling dynamically tailored LaTeX resume...")
+                resume_path_to_save = self.generate_latex_resume(job_id, title, company, desc, resume_text, template_text)
+            
+            # If LaTeX compilation failed or wasn't used, fallback to saving suggestions text path
+            if not resume_path_to_save:
+                suggestions = self.generate_resume_adjustments(desc, resume_text)
+                sug_path = f"data/cover_letters/resume_suggestions_{job_id}.txt"
+                with open(sug_path, "w") as f:
+                    f.write(suggestions)
+                resume_path_to_save = sug_path
+                print(f"  -> Generated Resume Suggestions text file: {sug_path}")
 
             # Update job status in database
             with self.db.get_connection() as conn:
@@ -192,7 +264,7 @@ Resume:
                     UPDATE jobs 
                     SET ai_score = ?, cover_letter_path = ?, resume_path = ?, status = 'PROCESSED'
                     WHERE id = ?
-                ''', (score, cl_path, sug_path, job_id))
+                ''', (score, cl_path, resume_path_to_save, job_id))
                 conn.commit()
             print(f"  -> Database updated for job ID {job_id}")
 
