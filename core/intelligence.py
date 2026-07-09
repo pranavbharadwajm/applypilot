@@ -16,10 +16,21 @@ class IntelligenceAgent:
         self.resume_path = resume_path
         self._ensure_directories()
         self._ensure_resume()
+        self._ensure_icons()
+        
+        # Load profile configurations
+        self.profile_path = "config/profile.json"
+        self.profile_data = {}
+        if os.path.exists(self.profile_path):
+            try:
+                with open(self.profile_path, "r") as f:
+                    self.profile_data = json.load(f)
+            except Exception as e:
+                print(f"Error loading profile config: {e}")
 
     def _ensure_directories(self):
         os.makedirs("data/cover_letters", exist_ok=True)
-        os.makedirs("data/resumes", exist_ok=True)
+        os.makedirs("data/resumes/tailored", exist_ok=True)
 
     def _ensure_resume(self):
         if not os.path.exists(self.resume_path):
@@ -48,6 +59,74 @@ Core Competencies: Web Scraping, Test Automation, LLM Integration, Database Sche
             with open(self.resume_path, "w") as f:
                 f.write(default_resume)
             print(f"Created default master resume at {self.resume_path}")
+
+    def _ensure_icons(self):
+        icons = {
+            "linkedin.png": self._draw_linkedin_icon,
+            "email.png": self._draw_email_icon,
+            "portfolio.png": self._draw_portfolio_icon,
+            "github.png": self._draw_github_icon
+        }
+        for filename, draw_func in icons.items():
+            path = os.path.join("data/resumes", filename)
+            if not os.path.exists(path):
+                print(f"Generating icon {filename} using PIL...")
+                try:
+                    img = draw_func()
+                    img.save(path)
+                except Exception as e:
+                    print(f"Error generating {filename}: {e}. Creating fallback.")
+                    self._write_fallback_png(path)
+
+    def _draw_linkedin_icon(self):
+        from PIL import Image, ImageDraw
+        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle([4, 4, 60, 60], radius=10, fill=(0, 119, 181, 255))
+        draw.rectangle([18, 16, 24, 22], fill=(255, 255, 255, 255))
+        draw.rectangle([18, 26, 24, 48], fill=(255, 255, 255, 255))
+        draw.rectangle([28, 26, 34, 48], fill=(255, 255, 255, 255))
+        draw.rectangle([34, 26, 46, 32], fill=(255, 255, 255, 255))
+        draw.rectangle([40, 32, 46, 48], fill=(255, 255, 255, 255))
+        return img
+
+    def _draw_email_icon(self):
+        from PIL import Image, ImageDraw
+        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle([6, 12, 58, 52], radius=6, fill=(80, 80, 80, 255))
+        draw.polygon([(8, 14), (32, 34), (56, 14)], fill=(120, 120, 120, 255))
+        draw.line([(6, 50), (28, 30)], fill=(200, 200, 200, 255), width=2)
+        draw.line([(58, 50), (36, 30)], fill=(200, 200, 200, 255), width=2)
+        return img
+
+    def _draw_portfolio_icon(self):
+        from PIL import Image, ImageDraw
+        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.ellipse([8, 8, 56, 56], outline=(80, 80, 80, 255), width=4)
+        draw.line([(8, 32), (56, 32)], fill=(80, 80, 80, 255), width=3)
+        draw.arc([8, 16, 56, 48], 0, 360, fill=(80, 80, 80, 255), width=3)
+        draw.line([(32, 8), (32, 56)], fill=(80, 80, 80, 255), width=3)
+        draw.ellipse([20, 8, 44, 56], outline=(80, 80, 80, 255), width=3)
+        return img
+
+    def _draw_github_icon(self):
+        from PIL import Image, ImageDraw
+        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.ellipse([4, 4, 60, 60], fill=(36, 41, 47, 255))
+        draw.ellipse([20, 24, 44, 46], fill=(255, 255, 255, 255))
+        draw.polygon([(18, 20), (26, 26), (20, 30)], fill=(255, 255, 255, 255))
+        draw.polygon([(46, 20), (38, 26), (44, 30)], fill=(255, 255, 255, 255))
+        draw.ellipse([24, 40, 40, 56], fill=(255, 255, 255, 255))
+        return img
+
+    def _write_fallback_png(self, path):
+        import base64
+        fallback_b64 = b"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+        with open(path, "wb") as f:
+            f.write(base64.b64decode(fallback_b64))
 
     def query_ollama(self, prompt, system_prompt="You are a helpful assistant."):
         payload = {
@@ -145,13 +224,86 @@ Resume:
         system_prompt = "You are a professional resume writer. Return only the bulleted suggestions, no conversational filler."
         return self.query_ollama(prompt, system_prompt).strip()
 
+    def _escape_latex(self, text):
+        if not isinstance(text, str):
+            text = str(text)
+        # First escape backslash (must be first!)
+        text = text.replace("\\", "\\textbackslash{}")
+        # Escape other special LaTeX chars
+        for char in ["_", "&", "%", "$", "#", "{", "}"]:
+            text = text.replace(char, f"\\{char}")
+        return text
+
+    def _substitute_profile_details(self, latex_code):
+        personal = self.profile_data.get("personal_info", {})
+        links = self.profile_data.get("links", {})
+        
+        name = f"{personal.get('first_name', '')} {personal.get('last_name', '')}".strip() or "Pranav Bharadwaj M"
+        email = personal.get("email", "") or "pranavbharadwajm@gmail.com"
+        phone = personal.get("phone", "") or "+91-78994 89188"
+        location = f"{personal.get('city', '')}, {personal.get('country', '')}".strip(", ") or "Bengaluru, India"
+        
+        linkedin = links.get("linkedin", "") or "https://www.linkedin.com/in/pranav-bharadwajm/"
+        portfolio = links.get("portfolio", "") or "https://pranavbharadwajm.com"
+        github = links.get("github", "") or "https://github.com/pranavbharadwajm"
+        
+        # Clean URLs to show as text
+        linkedin_text = linkedin.replace("https://", "").replace("http://", "").replace("www.", "")
+        portfolio_text = portfolio.replace("https://", "").replace("http://", "").replace("www.", "")
+        github_text = github.replace("https://", "").replace("http://", "").replace("www.", "")
+        
+        if linkedin_text.endswith("/"):
+            linkedin_text = linkedin_text[:-1]
+        if portfolio_text.endswith("/"):
+            portfolio_text = portfolio_text[:-1]
+        if github_text.endswith("/"):
+            github_text = github_text[:-1]
+            
+        replacements = {
+            "%NAME%": name,
+            "%EMAIL%": email,
+            "%PHONE%": phone,
+            "%LOCATION%": location,
+            "%LINKEDIN%": linkedin,
+            "%LINKEDIN_TEXT%": linkedin_text,
+            "%PORTFOLIO%": portfolio,
+            "%PORTFOLIO_TEXT%": portfolio_text,
+            "%GITHUB%": github,
+            "%GITHUB_TEXT%": github_text
+        }
+        
+        for placeholder, value in replacements.items():
+            val_escaped = value
+            if placeholder in ["%NAME%", "%LOCATION%", "%PHONE%", "%LINKEDIN_TEXT%", "%PORTFOLIO_TEXT%", "%GITHUB_TEXT%"]:
+                val_escaped = self._escape_latex(val_escaped)
+            latex_code = latex_code.replace(placeholder, val_escaped)
+            
+        return latex_code
+
     def generate_latex_resume(self, job_id, job_title, company_name, job_desc, resume_text, template_text):
+        # Substitute profile details in template before prompting
+        prepopulated_template = self._substitute_profile_details(template_text)
+        
         prompt = f"""
-You are an expert LaTeX developer. Take the following LaTeX template as a template for layout, packages, and sections.
-Fill it with the candidate's details from the resume info.
-Specifically, replace all the placeholders starting and ending with '%' (like %APERIO_BULLET_1%, %SIEMENS_BULLET_1%, %K2_BULLET_1%, %BCG_PROJECT_DESC%, %BUSINESS_SKILLS%, %ANALYTICS_SKILLS%, etc.) with dynamically tailored bullet points/summaries that highlight the keywords and requirements from the Job Description.
-Do NOT modify any other text (such as candidate's name, email, phone, education details, dates, etc.) as they are already pre-populated and must remain identical.
-Output ONLY the fully completed LaTeX code inside a ```latex ``` block.
+Analyze the Job Description and the Candidate's Resume to tailor the candidate's resume bullet points and skills list for this specific job.
+Return a JSON object containing the tailored content for the following placeholders. Each bullet point should be professional, active-verb led, and highlight relevant keywords and requirements from the Job Description where possible, based strictly on the experiences in the candidate's resume. Do not invent details not supported by the resume.
+
+Placeholders to fill:
+- "%APERIO_BULLET_1%": Bullet point highlighting relevant market entry strategy/expansion tasks at Aperio Hub.
+- "%APERIO_BULLET_2%": Second bullet point for Aperio Hub.
+- "%APERIO_BULLET_3%": Third bullet point for Aperio Hub.
+- "%SIEMENS_BULLET_1%": Bullet point highlighting test automation/pipelines/Excel/scrum tasks at Siemens Energy.
+- "%SIEMENS_BULLET_2%": Second bullet point for Siemens Energy.
+- "%SIEMENS_BULLET_3%": Third bullet point for Siemens Energy.
+- "%K2_BULLET_1%": Bullet point highlighting sales/outreach tasks at K2 Learning.
+- "%K2_BULLET_2%": Second bullet point for K2 Learning.
+- "%BCG_PROJECT_DESC%": Description of BCG Strategy Consulting Simulation tasks.
+- "%WRITING_PORTFOLIO_DESC%": Description of Business & Strategy Writing Portfolio.
+- "%NOVAX_DESC%": Description of Team Coordinator role at Nova-X.
+- "%LP_DESC%": Description of Volunteer Supervisor role at Linkin Park World Tour.
+- "%BUSINESS_SKILLS%": Tailored list of business & strategy skills (e.g. Market Research, Business Analysis).
+- "%ANALYTICS_SKILLS%": Tailored list of analytics & tools skills (e.g. Advanced MS Excel, Python).
+- "%PROJECT_SKILLS%": Tailored list of project & delivery skills (e.g. Agile & Scrum, Jira).
 
 Job Title: {job_title}
 Company: {company_name}
@@ -162,19 +314,45 @@ Job Description:
 Resume Info:
 {resume_text}
 
-LaTeX Template:
-{template_text}
+Return your answer ONLY as a JSON object inside a ```json ``` block with the placeholder keys and their tailored values.
 """
-        system_prompt = "You are a professional LaTeX resume writer. You output ONLY valid, compile-ready LaTeX code inside a markdown block. No conversational filler."
+        system_prompt = "You are a professional resume writer and recruitment specialist. You output ONLY valid JSON inside a markdown block. No conversational filler."
         response = self.query_ollama(prompt, system_prompt)
         
-        match = re.search(r"```(?:latex)?\s*(.*?)\s*```", response, re.DOTALL)
-        latex_code = match.group(1) if match else response
+        # Parse JSON
+        replacements = {}
+        try:
+            match = re.search(r"```(?:json)?\s*(.*?)\s*```", response, re.DOTALL)
+            json_str = match.group(1) if match else response
+            json_str = json_str.strip()
+            if json_str.lower().startswith("json"):
+                json_str = json_str[4:].strip()
+            replacements = json.loads(json_str)
+        except Exception as e:
+            print(f"Failed to parse tailored placeholders JSON: {e}. Raw response: {response}")
+
+        # Perform replacements on the template
+        latex_code = prepopulated_template
+        for key, value in replacements.items():
+            placeholder = key
+            if not placeholder.startswith("%"):
+                placeholder = f"%{placeholder}"
+            if not placeholder.endswith("%"):
+                placeholder = f"{placeholder}%"
+            
+            if isinstance(value, list):
+                value = ", ".join([str(item) for item in value])
+            
+            escaped_val = self._escape_latex(value)
+            latex_code = latex_code.replace(placeholder, escaped_val)
+            
+        # Sanitize company name and job title to build a descriptive filename
+        clean_company = re.sub(r'[^a-zA-Z0-9\-_ ]', '', company_name).strip().replace(' ', '_')
+        clean_title = re.sub(r'[^a-zA-Z0-9\-_ ]', '', job_title).strip().replace(' ', '_')
+        file_base = f"{clean_company}-{clean_title}"
+        file_base = re.sub(r'_+', '_', file_base)
         
-        # Clean up any residual markdown if LLM returned text outside the block
-        latex_code = latex_code.strip()
-        
-        tex_path = f"data/resumes/tailored_resume_{job_id}.tex"
+        tex_path = f"data/resumes/tailored/{file_base}.tex"
         with open(tex_path, "w") as f:
             f.write(latex_code)
             
@@ -182,21 +360,30 @@ LaTeX Template:
         
         # Compile using pdflatex
         import subprocess
+        pdf_path = f"data/resumes/tailored/{file_base}.pdf"
         try:
             # We run pdflatex. We pass -interaction=nonstopmode so it doesn't prompt for input on errors.
-            cmd = ["pdflatex", "-interaction=nonstopmode", f"-output-directory=data/resumes", tex_path]
+            cmd = ["pdflatex", "-interaction=nonstopmode", f"-output-directory=data/resumes/tailored", tex_path]
             # Redirect stdout to a log file or null
             result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
-            pdf_path = f"data/resumes/tailored_resume_{job_id}.pdf"
             if os.path.exists(pdf_path):
                 print(f"  -> Successfully compiled PDF: {pdf_path}")
-                return pdf_path
             else:
                 print(f"  -> Warning: pdflatex completed but PDF file was not generated.")
-                return None
+                pdf_path = None
         except Exception as compile_err:
             print(f"  -> Failed to compile LaTeX resume: {compile_err}")
-            return None
+            pdf_path = None
+        finally:
+            # Cleanup intermediate LaTeX files (.aux, .log, .out, and .tex)
+            for ext in [".aux", ".log", ".out", ".tex"]:
+                file_to_del = f"data/resumes/tailored/{file_base}{ext}"
+                if os.path.exists(file_to_del):
+                    try:
+                        os.remove(file_to_del)
+                    except Exception as e:
+                        print(f"Failed to remove intermediate file {file_to_del}: {e}")
+        return pdf_path
 
     def process_pending_jobs(self):
         # Fetch jobs where status is DISCOVERED and job_description is not NULL

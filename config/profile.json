@@ -13,7 +13,7 @@
     "workday_password": "Password123!"
   },
   "links": {
-    "linkedin": "https://www.linkedin.com/in/pranavbharadwajm",
+    "linkedin": "https://www.linkedin.com/in/pranav-bharadwajm/",
     "github": "https://github.com/pranavbharadwajm",
     "portfolio": "https://pranavbharadwajm.com"
   },
@@ -31,5 +31,12 @@
     "race": "Indian",
     "veteran_status": "I am not a veteran",
     "disability_status": "No, I don't have a disability"
+  },
+  "preferences": {
+    "job_titles": [
+      "Business Management",
+      "Strategy Analyst"
+    ],
+    "location": "Ireland"
   }
 }
